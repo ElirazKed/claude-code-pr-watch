@@ -107,6 +107,9 @@ let isPaneDrawn = false
 // The band's instance, and the PRs whose spinner it last drew, so the animation blits there too.
 let bandId: string | null = null
 const bandSpins = new Set<string>()
+// Whether another plugin has a row in the band, by surface, as its arrangement there last said;
+// ours is shorter then. Each surface keeps its own, so two that differ never undo each other.
+const bandShared = new Map<string, boolean>()
 // The end of the hold a timer is set for, so the pause line goes the moment it ends, ticks or not.
 let pauseEndsAt = 0
 // What each card's comment field holds, by PR url: kept here on every keystroke, so typing
@@ -2721,9 +2724,21 @@ export const register: Register = (on, options) => {
     )
   })
 
+  // Each plugin draws its own row of the band and core stacks them; only the arrangement says
+  // whose rows there are. A change draws our row again, at its new height.
+  on('ui.render', { component: 'AbovePromptList' }, ($, e, next) => {
+    const isShared = e.props.rows.some(row => row.plugin !== PANE)
+    if (isShared !== (bandShared.get(e.surface) ?? false)) {
+      bandShared.set(e.surface, isShared)
+      $.ui.invalidate('ui.render')
+    }
+
+    return next(e)
+  })
+
   // The band layout: a line per watched PR above the prompt, most urgent first, and one line of
-  // buttons. It yields to a survey, draws nothing with nothing watched, and keeps whatever the
-  // plugins after it draw there, below its own lines (it shrinks to two lines beside them).
+  // buttons. It yields to a survey, draws nothing with nothing watched, and keeps what the engine
+  // draws there below its own lines; beside another plugin's row it shrinks to two lines.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const isTerminal = e.surface === 'terminal'
     // Nothing of ours mounted in the terminal's band: no spinner to blit there. A desktop draw
@@ -2737,7 +2752,7 @@ export const register: Register = (on, options) => {
     const list = (await read($, prs)).map(full)
     if (list.length === 0) return yieldBand()
     const theirs = await next(e)
-    const cap = theirs.type === 'engine' ? BAND_ROWS : SHARED_ROWS
+    const cap = (bandShared.get(e.surface) ?? false) ? SHARED_ROWS : BAND_ROWS
     // The line telling of prw takes a PR's row, where a PR and the actions still fit beside it.
     const hasCompanion = isNoticeOn && (await read($, companion)) && Math.min(cap, Math.floor(e.props.maxRows)) >= 3
     const plan = planOf(list, e.props.maxRows - (hasCompanion ? 1 : 0), cap - (hasCompanion ? 1 : 0))
