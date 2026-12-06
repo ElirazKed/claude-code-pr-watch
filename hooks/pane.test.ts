@@ -1,6 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
-import type { RenderElement } from 'claude-code'
 import { x256 } from './look'
 import { lookOf } from './theme'
 
@@ -2960,9 +2959,15 @@ test('the desktop offers Comment and its field as the terminal does', async ($, 
 const BAND = {
   plugin: 'pr-watch',
   component: 'AbovePrompt' as const,
-  props: { hasSurvey: false, isWorking: false, maxRows: 20, bodyColumns: 75, scroll: { offset: 0, bodyRows: 19 }, view: {} },
+  props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 20, bodyColumns: 75, scroll: { offset: 0, bodyRows: 19 }, view: {} },
   viewport: { columns: 80, rows: 40, isFullscreen: true },
 }
+// The band's arrangement, with a row for each plugin named.
+const bandList = (...plugins: string[]) => ({
+  ...BAND,
+  component: 'AbovePromptList' as const,
+  props: { ...BAND.props, rows: plugins.map(plugin => ({ plugin, tree: { type: 'Text' as const, children: [`${plugin}: green`] } })) },
+})
 // What the engine draws in the band of its own: nothing, but a survey.
 const NOTHING = { type: 'engine', ref: 0 } as const
 const IN_BAND = { options: { layout: 'band' } }
@@ -2987,22 +2992,21 @@ function lines(node: unknown): string[] {
 
 type BandHost = {
   fixtures?: Record<string, unknown>
-  beneath?: RenderElement
   fill?: () => { isFilled: boolean }
   files?: Map<string, { text: string; mtimeMs: number }>
 }
 
 // A session watching `urls` (by the watch tool) on `fixtures`, over a band the engine leaves
-// empty unless another plugin draws `beneath`, and a prompt box that takes drafts while `fill`
+// empty, and a prompt box that takes drafts while `fill`
 // says so; `opens` is each pane open since, with whether it asked for the keys, and `fills` the
 // drafts.
-async function bandSession($: Parameters<TestBody>[0], on: On, urls: readonly string[], { fixtures = GH, beneath, fill = () => ({ isFilled: true }), files }: BandHost = {}) {
+async function bandSession($: Parameters<TestBody>[0], on: On, urls: readonly string[], { fixtures = GH, fill = () => ({ isFilled: true }), files }: BandHost = {}) {
   const clock = mock.clock(on, { now: Date.parse('2026-10-07T12:00:00Z') })
   const opens: { id: string; focus?: true }[] = []
   const fills: string[] = []
   const blits: { requestId: string; key: string }[] = []
   const closes: string[] = []
-  on('ui.render', { component: 'AbovePrompt' }, () => beneath ?? NOTHING)
+  on('ui.render', { component: 'AbovePrompt' }, () => NOTHING)
   on('prompt.read', () => ({ value: { text: '', cursor: 0 } }))
   on('prompt.fill', ($, e) => (fills.push(e.text), fill()))
   on('prompt.submit', ($, e) => ({ text: e.text }))
@@ -3164,14 +3168,17 @@ test('Refresh in the band asks GitHub now', IN_BAND, async ($, on) => {
   await ui.unmount()
 })
 
-test("beside another plugin's lines, pr-watch keeps them under its own and takes two rows", IN_BAND, async ($, on) => {
-  await bandSession($, on, [RUNNING, FAILING, MERGED], { beneath: { type: 'Text', children: ['deploy: green'] } })
+test("beside another plugin's row, pr-watch takes two rows, and five again once it goes", IN_BAND, async ($, on) => {
+  await bandSession($, on, [RUNNING, FAILING, MERGED])
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  await $.ui.mount({ ...bandList('pr-watch', 'deploy'), surface: 'terminal' })
   expect(lines(await ui.drawn())).toEqual([
     '✗ #13 Retry uploads with exponential backoff · 1 check failing',
     '+2 more  o: Open pane  r: Refresh  f: Fix #13 with Claude',
-    'deploy: green',
   ])
+
+  await $.ui.mount({ ...bandList('pr-watch'), surface: 'terminal' })
+  expect(lines(await ui.drawn())).toHaveLength(4)
   await ui.unmount()
 })
 

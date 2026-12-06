@@ -11,7 +11,7 @@ export type Layout = 'pane' | 'band'
 export const layoutOf = (value: unknown): Layout => (typeof value === 'string' && value.trim().toLowerCase() === 'band' ? 'band' : 'pane')
 
 // The band stays short whatever room the bottom slot has, the action line included; and
-// shorter still beside another plugin's lines.
+// shorter still beside another plugin's row.
 export const BAND_ROWS = 5
 export const SHARED_ROWS = 2
 
