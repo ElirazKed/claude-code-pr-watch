@@ -2,6 +2,7 @@ import { describe, expect, test } from 'claude-code/testing'
 
 import { newReviews, reviewToasts, reviewsOf, statusText, threadLine, threadsBeside, verdictLine } from './review'
 import type { GhReview, ReviewFacts } from './review'
+import type { TrackedPr } from '../types'
 
 const review = (login: string, state: string, submittedAt: string, __typename = 'User'): GhReview => ({
   author: { __typename, login },
@@ -160,7 +161,7 @@ describe('new reviews', () => {
 })
 
 describe('the footer', () => {
-  const pr = (headline: string, threads: ReturnType<typeof thread>[], state = 'OPEN') => ({
+  const pr = (headline: string, threads: ReturnType<typeof thread>[], state: TrackedPr['state'] = 'OPEN') => ({
     number: 7,
     headline,
     state,
