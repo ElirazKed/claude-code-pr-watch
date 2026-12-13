@@ -1365,7 +1365,10 @@ impl Acts {
             let number = crate::ui::number_of(&url);
             let (text, tone) = match by {
                 Ok(how) => (format!("✓ Link to #{number} copied ({how})"), Tone::Good),
-                Err(error) => (format!("✗ Couldn't copy the link ({error}): {url}"), Tone::Bad),
+                Err(error) => (
+                    format!("✗ Couldn't copy the link ({error}): {url}"),
+                    Tone::Bad,
+                ),
             };
             self.say(text, tone, now);
             return;
