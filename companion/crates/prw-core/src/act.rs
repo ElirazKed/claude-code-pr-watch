@@ -455,6 +455,7 @@ pub struct Acts {
     /// Methods GitHub refused for a repo: not offered again this run.
     refused: BTreeMap<String, Vec<MergeMethod>>,
     copied: Option<Copied>,
+    link: Option<String>,
     /// Where each prompt being collected goes, by PR and kind.
     pending: BTreeMap<(String, Kind), String>,
     /// The `v` pane's first line, while it shows.
@@ -644,6 +645,7 @@ impl Acts {
             "open",
             Look::Plain,
         ));
+        offers.push(offer("y", "Copy the link".to_owned(), "link", Look::Plain));
         if let Some(copied) = &self.copied {
             let words = format!(
                 "Show the {} prompt for #{}",
@@ -720,6 +722,11 @@ impl Acts {
             Key::Char('c') => self.comment(target?),
             Key::Char('f') => self.hand_off(&target?, now),
             Key::Char('o') => vec![Cmd::Open(target?.url().to_owned())],
+            Key::Char('y') => {
+                let url = target?.url().to_owned();
+                self.link = Some(url.clone());
+                vec![Cmd::Copy(url)]
+            }
             Key::Char('r') => {
                 let target = target?;
                 match target.opened.and_then(Opened::thread) {
@@ -1354,6 +1361,18 @@ impl Acts {
 
     /// The copy the last prompt asked for: by which means, or why it failed.
     pub fn copied_by(&mut self, by: Result<String, String>, now: i64) {
+        if let Some(url) = self.link.take() {
+            let number = crate::ui::number_of(&url);
+            let (text, tone) = match by {
+                Ok(how) => (format!("✓ Link to #{number} copied ({how})"), Tone::Good),
+                Err(error) => (
+                    format!("✗ Couldn't copy the link ({error}): {url}"),
+                    Tone::Bad,
+                ),
+            };
+            self.say(text, tone, now);
+            return;
+        }
         let Some(copied) = &self.copied else {
             return;
         };

@@ -874,6 +874,7 @@ fn help(frame: &mut Frame, area: Rect, model: &Model, chosen: Layout) {
             ("R", "re-run failed or skipped checks, after a y"),
             ("X", "close or reopen the PR, after a y"),
             ("o", "open in the browser"),
+            ("y", "copy its link"),
         ])
         .chain(acts.iter().copied())
         .chain([

@@ -388,6 +388,23 @@ fn o_opens_the_pr_and_the_answer_is_a_toast() {
 }
 
 #[test]
+fn y_copies_the_link_and_the_answer_is_a_toast() {
+    let (model, cmds) = feed(model_of(pr(json!({}))), keys("y"));
+    assert_eq!(cmds, [Cmd::Copy(URL.to_owned())]);
+    let (model, _) = feed(model, [Msg::Copied(Ok("pbcopy".to_owned()))]);
+    assert_eq!(toast(&model), ("✓ Link to #88 copied (pbcopy)", Tone::Good));
+    assert_eq!(model.acts().copied(), None);
+    let (model, _) = feed(model, keys("y"));
+    let (model, _) = feed(model, [Msg::Copied(Err("no clipboard tool".to_owned()))]);
+    let (text, tone) = toast(&model);
+    assert_eq!(
+        text,
+        format!("✗ Couldn't copy the link (no clipboard tool): {URL}")
+    );
+    assert_eq!(tone, Tone::Bad);
+}
+
+#[test]
 fn a_toast_goes_once_its_time_is_up() {
     let (model, _) = feed(model_of(pr(json!({}))), keys("v"));
     assert_eq!(
@@ -415,6 +432,7 @@ fn the_actions_list_says_what_the_pr_offers() {
             ("c", "Comment as ada", Look::Plain),
             ("X", "Close the PR", Look::Plain),
             ("o", "Open on GitHub ↗", Look::Plain),
+            ("y", "Copy the link", Look::Plain),
         ]
     );
     let (model, _) = feed(model_of(pr(json!({}))), keys("my"));
@@ -842,7 +860,7 @@ fn the_full_views_actions_list_offers_the_thread_and_approval_not_the_switch() {
         .map(|o| (o.key, o.words))
         .collect();
     let keys: Vec<&str> = said.iter().map(|(k, _)| *k).collect();
-    assert_eq!(keys, ["m", "r", "x", "a", "c", "X", "o"]);
+    assert_eq!(keys, ["m", "r", "x", "a", "c", "X", "o", "y"]);
     assert_eq!(said[1].1, "Reply on src/cart.ts:14");
     assert_eq!(said[2].1, "Resolve src/cart.ts:14");
     assert_eq!(said[3].1, "Approve as ada");
